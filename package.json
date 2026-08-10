@@ -1,0 +1,13 @@
+{
+  "name": "advokat",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "build": "node build-static.js",
+    "start": "node backend/server.js"
+  },
+  "dependencies": {},
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}
