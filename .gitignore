@@ -14,8 +14,12 @@ backend/data/*.db-shm
 backend/node_modules/
 dist/
 .vercel
+.mimocode/
 ngrok.log
 lt.log
 lt_err.log
 lt_bg.log
 lt_bg_err.log
+mobile-check.js
+mobile-check.png
+images/
