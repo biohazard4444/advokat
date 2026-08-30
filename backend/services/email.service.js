@@ -9,7 +9,11 @@ function escapeHtml(value) {
     .replace(/'/g, '&#039;');
 }
 
+let cachedTransporter = null;
+
 function getTransporter() {
+  if (cachedTransporter) return cachedTransporter;
+
   const required = ['SMTP_HOST', 'SMTP_PORT', 'SMTP_USER', 'SMTP_PASSWORD', 'MAIL_FROM', 'MAIL_TO'];
   const missing = required.filter((key) => !process.env[key]);
 
@@ -17,12 +21,17 @@ function getTransporter() {
     throw new Error(`SMTP configuration is incomplete: ${missing.join(', ')}`);
   }
 
-  return nodemailer.createTransport({
+  cachedTransporter = nodemailer.createTransport({
     host: process.env.SMTP_HOST,
     port: Number(process.env.SMTP_PORT),
     secure: process.env.SMTP_SECURE === 'true',
     auth: { user: process.env.SMTP_USER, pass: process.env.SMTP_PASSWORD },
+    connectionTimeout: 5000,
+    greetingTimeout: 5000,
+    socketTimeout: 5000,
   });
+
+  return cachedTransporter;
 }
 
 function formatText(lead) {

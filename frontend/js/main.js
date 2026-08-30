@@ -94,7 +94,7 @@ document.addEventListener('DOMContentLoaded', () => {
       });
     }, { threshold: 0.1, rootMargin: '0px 0px -50px 0px' });
 
-    document.querySelectorAll('.specialization__item, .service-card, .achievement, .review-card, .case-card, .process__step, .pricing-card, .faq__item').forEach((element) => {
+    document.querySelectorAll('.specialization__item, .service-card, .stat, .review-card, .case-card, .process__step, .pricing-card, .faq__item').forEach((element) => {
       element.classList.add('fade-in');
       fadeInObserver.observe(element);
     });
@@ -102,27 +102,52 @@ document.addEventListener('DOMContentLoaded', () => {
 
   /* ---- Load Cases (Мои дела) ---- */
   const casesGrid = document.getElementById('cases-grid');
+  const casesMoreWrap = document.getElementById('cases-more-wrap');
   if (casesGrid) {
     fetch('/api/cases')
       .then((r) => r.json())
       .then((res) => {
         if (!res.success || !res.data.length) {
           casesGrid.innerHTML = '<p class="cases__empty">Дела скоро будут добавлены.</p>';
+          if (casesMoreWrap) casesMoreWrap.style.display = 'none';
           return;
         }
-        casesGrid.innerHTML = res.data.map((c) => `
+
+        function getCaseImages(c) {
+          try { return JSON.parse(c.images || '[]'); } catch { return c.image ? [c.image] : []; }
+        }
+
+        function renderCase(c) {
+          const imgs = getCaseImages(c);
+          const hasMany = imgs.length > 1;
+          return `
           <article class="case-card">
-            ${c.image ? `<div class="case-card__image"><img src="${c.image}" alt="${c.title}" loading="lazy"></div>` : `<div class="case-card__icon"><svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg></div>`}
+            ${imgs.length ? `<div class="case-card__image" onclick="openLightbox(${JSON.stringify(imgs).replace(/"/g, '&quot;')})" style="cursor:pointer">
+              <img src="${imgs[0]}" alt="${c.title}" loading="lazy">
+              ${hasMany ? `<span class="case-card__photo-count">${imgs.length} фото</span>` : ''}
+            </div>` : `<div class="case-card__icon"><svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg></div>`}
             <h3 class="case-card__title">${c.title}</h3>
             <p class="case-card__text">${c.description}</p>
             ${c.result ? `<span class="case-card__result">Результат: ${c.result}</span>` : ''}
-          </article>
-        `).join('');
+          </article>`;
+        }
+
+        const SHOW_FIRST = casesMoreWrap ? 4 : Infinity;
+        const allCases = res.data;
+
+        casesGrid.innerHTML = allCases.slice(0, SHOW_FIRST).map(renderCase).join('');
+
         if (fadeInObserver) {
           casesGrid.querySelectorAll('.case-card').forEach((el) => {
             el.classList.add('fade-in');
             fadeInObserver.observe(el);
           });
+        }
+
+        if (allCases.length > SHOW_FIRST && casesMoreWrap) {
+          casesMoreWrap.style.display = 'block';
+        } else if (casesMoreWrap) {
+          casesMoreWrap.style.display = 'none';
         }
       })
       .catch(() => {
@@ -130,12 +155,28 @@ document.addEventListener('DOMContentLoaded', () => {
       });
   }
 
-  /* ---- Load Reviews (Отзывы) ---- */
-  const reviewsGrid = document.getElementById('reviews-grid');
-  const reviewsMoreWrap = document.getElementById('reviews-more-wrap');
-  const reviewsMoreBtn = document.getElementById('reviews-more-btn');
-  let reviewsOffset = 0;
-  const REVIEWS_BATCH = 20;
+  /* ---- Load Review Stats ---- */
+  const trustRating = document.getElementById('trust-rating');
+  if (trustRating) {
+    fetch('/api/reviews/stats')
+      .then((r) => r.json())
+      .then((res) => {
+        if (!res.success || res.count === 0) return;
+        const fullStars = Math.floor(res.avg);
+        const halfStar = res.avg - fullStars >= 0.3;
+        let stars = '';
+        for (let i = 0; i < 5; i++) {
+          if (i < fullStars) stars += '&#9733;';
+          else if (i === fullStars && halfStar) stars += '&#9733;';
+          else stars += '&#9734;';
+        }
+        document.getElementById('trust-rating-stars').innerHTML = stars;
+        document.getElementById('trust-rating-value').textContent = `${res.avg} из 5`;
+        document.getElementById('trust-rating-count').textContent = `на основе ${res.count} ${res.count === 1 ? 'отзыва' : res.count < 5 ? 'отзывов' : 'отзывов'}`;
+        trustRating.style.display = 'flex';
+      })
+      .catch(() => {});
+  }
 
   function escapeHtml(str) {
     const d = document.createElement('div');
@@ -143,45 +184,50 @@ document.addEventListener('DOMContentLoaded', () => {
     return d.innerHTML;
   }
 
-  function renderReview(r) {
-    const blockquote = document.createElement('blockquote');
-    blockquote.className = 'review-card fade-in';
-    blockquote.innerHTML = `
-      <p class="review-card__text">&laquo;${escapeHtml(r.text)}&raquo;</p>
-      <footer>
-        <cite class="review-card__author">${escapeHtml(r.author_name)}${r.city ? ', ' + escapeHtml(r.city) : ''}</cite>
-      </footer>
-    `;
-    if (fadeInObserver) fadeInObserver.observe(blockquote);
-    return blockquote;
-  }
-
-  function loadReviews(reset) {
-    if (reset) {
-      reviewsOffset = 0;
-      reviewsGrid.innerHTML = '';
-    }
-    fetch(`/api/reviews?limit=${REVIEWS_BATCH}&offset=${reviewsOffset}`)
+  /* ---- Load Reviews (Отзывы) ---- */
+  const reviewsGrid = document.getElementById('reviews-grid');
+  const reviewsMoreWrap = document.getElementById('reviews-more-wrap');
+  if (reviewsGrid) {
+    fetch('/api/reviews?limit=100')
       .then((r) => r.json())
       .then((res) => {
-        if (!res.success) return;
-        if (reviewsOffset === 0 && !res.data.length) {
+        if (!res.success || !res.data.length) {
           reviewsGrid.innerHTML = '<p class="reviews__empty">Отзывов пока нет. Будьте первым!</p>';
-          reviewsMoreWrap.style.display = 'none';
+          if (reviewsMoreWrap) reviewsMoreWrap.style.display = 'none';
           return;
         }
-        res.data.forEach((r) => reviewsGrid.appendChild(renderReview(r)));
-        reviewsOffset += res.data.length;
-        reviewsMoreWrap.style.display = reviewsOffset < res.total ? 'block' : 'none';
+
+        const SHOW_FIRST = reviewsMoreWrap ? 3 : Infinity;
+        const allReviews = res.data;
+
+        reviewsGrid.innerHTML = '';
+
+        function renderReview(r) {
+          const stars = r.rating ? '&#9733;'.repeat(r.rating) + '&#9734;'.repeat(5 - r.rating) : '';
+          const blockquote = document.createElement('blockquote');
+          blockquote.className = 'review-card fade-in';
+          blockquote.innerHTML = `
+            <p class="review-card__text">&laquo;${escapeHtml(r.text)}&raquo;</p>
+            ${stars ? `<span class="review-card__stars">${stars}</span>` : ''}
+            <footer>
+              <cite class="review-card__author">${escapeHtml(r.author_name)}</cite>
+            </footer>
+          `;
+          if (fadeInObserver) fadeInObserver.observe(blockquote);
+          return blockquote;
+        }
+
+        allReviews.slice(0, SHOW_FIRST).forEach((r) => reviewsGrid.appendChild(renderReview(r)));
+
+        if (allReviews.length > SHOW_FIRST && reviewsMoreWrap) {
+          reviewsMoreWrap.style.display = 'block';
+        } else if (reviewsMoreWrap) {
+          reviewsMoreWrap.style.display = 'none';
+        }
       })
       .catch(() => {
-        if (reviewsOffset === 0) reviewsGrid.innerHTML = '<p class="reviews__empty">Не удалось загрузить отзывы.</p>';
+        reviewsGrid.innerHTML = '<p class="reviews__empty">Не удалось загрузить отзывы.</p>';
       });
-  }
-
-  if (reviewsGrid) {
-    loadReviews(true);
-    if (reviewsMoreBtn) reviewsMoreBtn.addEventListener('click', () => loadReviews(false));
   }
 
   /* ---- Review Form ---- */
@@ -190,6 +236,23 @@ document.addEventListener('DOMContentLoaded', () => {
     const reviewStatus = document.getElementById('review-status');
     const reviewSubmitBtn = document.getElementById('review-submit-btn');
     const reviewBtnText = reviewSubmitBtn?.textContent || 'Отправить отзыв';
+    const ratingInput = document.getElementById('review-rating');
+    const stars = document.querySelectorAll('.star-rating__star');
+
+    stars.forEach((star) => {
+      star.addEventListener('click', () => {
+        const val = star.dataset.value;
+        ratingInput.value = val;
+        stars.forEach((s) => s.classList.toggle('active', s.dataset.value <= val));
+      });
+      star.addEventListener('mouseenter', () => {
+        stars.forEach((s) => s.classList.toggle('active', s.dataset.value <= star.dataset.value));
+      });
+      star.addEventListener('mouseleave', () => {
+        const cur = ratingInput.value || 0;
+        stars.forEach((s) => s.classList.toggle('active', s.dataset.value <= cur));
+      });
+    });
 
     function showReviewStatus(type, msg) {
       if (!reviewStatus) return;
@@ -201,10 +264,13 @@ document.addEventListener('DOMContentLoaded', () => {
     reviewForm.addEventListener('submit', async (e) => {
       e.preventDefault();
       const nameField = reviewForm.querySelector('#review-name');
-      const cityField = reviewForm.querySelector('#review-city');
       const textField = reviewForm.querySelector('#review-text');
 
       if (!nameField.value.trim() || !textField.value.trim()) return;
+      if (!ratingInput.value) {
+        showReviewStatus('error', 'Поставьте оценку');
+        return;
+      }
 
       reviewSubmitBtn.disabled = true;
       reviewSubmitBtn.classList.add('btn--disabled');
@@ -216,14 +282,16 @@ document.addEventListener('DOMContentLoaded', () => {
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             author_name: nameField.value.trim(),
-            city: cityField.value.trim(),
             text: textField.value.trim(),
+            rating: Number(ratingInput.value),
           }),
         });
         const data = await resp.json().catch(() => ({}));
         if (!resp.ok || !data.success) throw new Error(data.error || 'Ошибка');
         showReviewStatus('success', data.message || 'Спасибо! Отзыв появится после проверки.');
         reviewForm.reset();
+        ratingInput.value = '';
+        stars.forEach((s) => s.classList.remove('active'));
       } catch {
         showReviewStatus('error', 'Не удалось отправить отзыв. Попробуйте ещё раз.');
       } finally {
@@ -236,6 +304,21 @@ document.addEventListener('DOMContentLoaded', () => {
 
   const form = document.getElementById('contact-form');
   if (!form) return;
+
+  const phoneInput = form.querySelector('#phone');
+  if (phoneInput) {
+    phoneInput.addEventListener('input', () => {
+      phoneInput.value = phoneInput.value.replace(/\D/g, '');
+    });
+  }
+
+  const messageField = form.querySelector('#message');
+  const messageCounter = document.getElementById('message-counter');
+  if (messageField && messageCounter) {
+    messageField.addEventListener('input', () => {
+      messageCounter.textContent = `${messageField.value.length} / 500`;
+    });
+  }
 
   const statusEl = document.getElementById('form-status');
   const submitBtn = document.getElementById('form-submit-btn');
@@ -289,7 +372,6 @@ document.addEventListener('DOMContentLoaded', () => {
     submitBtn.disabled = true;
     submitBtn.classList.add('btn--disabled');
     submitBtn.textContent = 'Отправка...';
-    showStatus('loading', '<span class="spinner"></span> Отправка...', true);
 
     try {
       const response = await fetch('/api/lead', {
@@ -309,14 +391,69 @@ document.addEventListener('DOMContentLoaded', () => {
       const data = await response.json().catch(() => ({}));
       if (!response.ok || !data.success) throw new Error('Lead submission failed');
 
-      showStatus('success', 'Заявка отправлена. Мы свяжемся с вами в ближайшее время.');
+      submitBtn.textContent = 'Заявка отправлена. Мы свяжемся с вами в ближайшее время.';
       form.reset();
+      setTimeout(() => {
+        submitBtn.textContent = initialButtonText;
+        submitBtn.disabled = false;
+        submitBtn.classList.remove('btn--disabled');
+      }, 3000);
+      return;
     } catch (_error) {
-      showStatus('error', 'Не удалось отправить заявку. Попробуйте ещё раз или позвоните по телефону.');
-    } finally {
-      submitBtn.disabled = false;
-      submitBtn.classList.remove('btn--disabled');
-      submitBtn.textContent = initialButtonText;
+      submitBtn.textContent = 'Не удалось отправить. Попробуйте ещё раз.';
+      setTimeout(() => {
+        submitBtn.textContent = initialButtonText;
+        submitBtn.disabled = false;
+        submitBtn.classList.remove('btn--disabled');
+      }, 3000);
     }
   });
 });
+
+/* ---- Lightbox ---- */
+(function initLightbox() {
+  const overlay = document.createElement('div');
+  overlay.className = 'lightbox';
+  overlay.innerHTML = `
+    <button class="lightbox__close" aria-label="Закрыть">&times;</button>
+    <button class="lightbox__prev" aria-label="Назад">&#8249;</button>
+    <button class="lightbox__next" aria-label="Вперёд">&#8250;</button>
+    <img class="lightbox__img" src="" alt="">
+    <div class="lightbox__counter"></div>
+  `;
+  document.body.appendChild(overlay);
+
+  const img = overlay.querySelector('.lightbox__img');
+  const counter = overlay.querySelector('.lightbox__counter');
+  let sources = [];
+  let index = 0;
+
+  function show() {
+    img.src = sources[index];
+    counter.textContent = `${index + 1} / ${sources.length}`;
+    overlay.querySelector('.lightbox__prev').style.display = sources.length > 1 ? '' : 'none';
+    overlay.querySelector('.lightbox__next').style.display = sources.length > 1 ? '' : 'none';
+  }
+
+  function close() { overlay.classList.remove('active'); document.body.style.overflow = ''; }
+
+  overlay.querySelector('.lightbox__close').addEventListener('click', close);
+  overlay.addEventListener('click', (e) => { if (e.target === overlay) close(); });
+  overlay.querySelector('.lightbox__prev').addEventListener('click', (e) => { e.stopPropagation(); index = (index - 1 + sources.length) % sources.length; show(); });
+  overlay.querySelector('.lightbox__next').addEventListener('click', (e) => { e.stopPropagation(); index = (index + 1) % sources.length; show(); });
+
+  document.addEventListener('keydown', (e) => {
+    if (!overlay.classList.contains('active')) return;
+    if (e.key === 'Escape') close();
+    if (e.key === 'ArrowLeft') { index = (index - 1 + sources.length) % sources.length; show(); }
+    if (e.key === 'ArrowRight') { index = (index + 1) % sources.length; show(); }
+  });
+
+  window.openLightbox = function (imgs, startIdx) {
+    sources = imgs;
+    index = startIdx || 0;
+    show();
+    overlay.classList.add('active');
+    document.body.style.overflow = 'hidden';
+  };
+})();

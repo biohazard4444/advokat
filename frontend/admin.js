@@ -50,11 +50,13 @@
     loginScreen.style.display = 'none';
     adminPanel.style.display = 'block';
     loadOrders();
+    startOrdersPoll();
   }
 
   function showLogin() {
     loginScreen.style.display = 'flex';
     adminPanel.style.display = 'none';
+    stopOrdersPoll();
   }
 
   loginForm.addEventListener('submit', async (e) => {
@@ -86,6 +88,16 @@
   /* ---- Tabs ---- */
   const tabs = document.querySelectorAll('.admin-tab');
   const panels = document.querySelectorAll('.tab-panel');
+  let ordersPoll = null;
+
+  function startOrdersPoll() {
+    stopOrdersPoll();
+    ordersPoll = setInterval(loadOrders, 5000);
+  }
+
+  function stopOrdersPoll() {
+    if (ordersPoll) { clearInterval(ordersPoll); ordersPoll = null; }
+  }
 
   tabs.forEach((tab) => {
     tab.addEventListener('click', () => {
@@ -93,47 +105,65 @@
       panels.forEach((p) => p.classList.remove('active'));
       tab.classList.add('active');
       document.getElementById(`tab-${tab.dataset.tab}`).classList.add('active');
-      if (tab.dataset.tab === 'orders') loadOrders();
+      if (tab.dataset.tab === 'orders') { ordersView = 'active'; ordersActive.style.display = 'block'; ordersArchived.style.display = 'none'; loadOrders(); startOrdersPoll(); }
+      else { stopOrdersPoll(); }
       if (tab.dataset.tab === 'cases') loadCases();
       if (tab.dataset.tab === 'reviews') { loadPending(); loadPublished(); }
     });
   });
 
   /* ---- Orders ---- */
-  const ordersList = document.getElementById('orders-list');
+  const ordersActive = document.getElementById('orders-active');
+  const ordersArchived = document.getElementById('orders-archived');
+  let ordersView = 'active';
+
+  document.querySelectorAll('#tab-orders .sub-tab').forEach((tab) => {
+    tab.addEventListener('click', () => {
+      document.querySelectorAll('#tab-orders .sub-tab').forEach((t) => t.classList.remove('active'));
+      tab.classList.add('active');
+      ordersView = tab.dataset.subtab;
+      ordersActive.style.display = ordersView === 'active' ? 'block' : 'none';
+      ordersArchived.style.display = ordersView === 'archived' ? 'block' : 'none';
+      loadOrders();
+    });
+  });
+
+  function renderOrdersTable(data, archived) {
+    if (!data.length) {
+      return `<div class="empty-msg">${archived ? 'Архив пуст.' : 'Заявок пока нет.'}</div>`;
+    }
+    return `<table class="admin-table">
+      <thead><tr>
+        <th>Дата</th><th>Имя</th><th>Телефон</th><th>Сообщение</th><th></th>
+      </tr></thead>
+      <tbody>${data.map((o) => `<tr data-id="${o.id}">
+        <td>${fmtDate(o.created_at)}</td>
+        <td>${esc(o.name)}</td>
+        <td>${esc(o.phone)}</td>
+        <td>${esc(o.message).substring(0, 100)}</td>
+        <td class="col-actions">
+          ${archived
+            ? `<button class="btn btn--danger btn--sm" onclick="deleteOrder(${o.id})">Удалить</button>`
+            : `<button class="btn btn--outline btn--sm" onclick="archiveOrder(${o.id})">В архив</button>`
+          }
+        </td>
+      </tr>`).join('')}</tbody>
+    </table>`;
+  }
 
   async function loadOrders() {
+    const target = ordersView === 'archived' ? ordersArchived : ordersActive;
     try {
-      const res = await api('/api/orders?limit=100', { headers: headers(false) });
-      if (!res.data.length) {
-        ordersList.innerHTML = '<div class="empty-msg">Заявок пока нет.</div>';
-        return;
-      }
-      ordersList.innerHTML = `<table class="admin-table">
-        <thead><tr>
-          <th>Дата</th><th>Имя</th><th>Телефон</th><th>Email</th><th>Сообщение</th><th>Статус</th><th></th>
-        </tr></thead>
-        <tbody>${res.data.map((o) => `<tr data-id="${o.id}">
-          <td>${fmtDate(o.created_at)}</td>
-          <td>${esc(o.name)}</td>
-          <td>${esc(o.phone)}</td>
-          <td>${esc(o.email)}</td>
-          <td>${esc(o.message).substring(0, 100)}</td>
-          <td>${o.is_read ? '<span class="badge badge--read">Прочитано</span>' : '<span class="badge badge--new">Новое</span>'}</td>
-          <td class="col-actions">
-            ${!o.is_read ? `<button class="btn btn--success btn--sm" onclick="markRead(${o.id})">Прочитать</button>` : ''}
-            <button class="btn btn--danger btn--sm" onclick="deleteOrder(${o.id})">Удалить</button>
-          </td>
-        </tr>`).join('')}</tbody>
-      </table>`;
+      const res = await api(`/api/orders?limit=100&archived=${ordersView === 'archived' ? '1' : '0'}`, { headers: headers(false) });
+      target.innerHTML = renderOrdersTable(res.data, ordersView === 'archived');
     } catch (err) {
-      ordersList.innerHTML = `<div class="empty-msg">Ошибка: ${esc(err.message)}</div>`;
+      target.innerHTML = `<div class="empty-msg">Ошибка: ${esc(err.message)}</div>`;
     }
   }
 
-  window.markRead = async function (id) {
+  window.archiveOrder = async function (id) {
     try {
-      await api(`/api/orders/${id}/read`, { method: 'PATCH', headers: headers(false) });
+      await api(`/api/orders/${id}/archive`, { method: 'PATCH', headers: headers(false) });
       loadOrders();
     } catch {}
   };
@@ -153,6 +183,8 @@
   const caseFormTitle = document.getElementById('case-form-title');
   const caseFormStatus = document.getElementById('case-form-status');
 
+  let keptImages = []; // images to keep when editing
+
   document.getElementById('add-case-btn').addEventListener('click', () => {
     resetCaseForm();
     caseFormWrap.style.display = 'block';
@@ -164,23 +196,52 @@
     caseFormWrap.style.display = 'none';
   });
 
-  document.getElementById('case-image').addEventListener('change', (e) => {
-    const file = e.target.files[0];
-    const preview = document.getElementById('case-image-preview');
-    if (file) {
-      const reader = new FileReader();
-      reader.onload = (ev) => { preview.innerHTML = `<img src="${ev.target.result}" alt="Превью">`; };
-      reader.readAsDataURL(file);
-    } else {
-      preview.innerHTML = '';
-    }
+  document.getElementById('case-images').addEventListener('change', (e) => {
+    updateImagePreview();
   });
+
+  function updateImagePreview() {
+    const preview = document.getElementById('case-image-preview');
+    const fileInput = document.getElementById('case-images');
+    const files = Array.from(fileInput.files);
+    const total = keptImages.length + files.length;
+
+    if (total > 10) {
+      fileInput.value = '';
+      caseFormStatus.style.display = 'block';
+      caseFormStatus.className = 'form-msg form-msg--error';
+      caseFormStatus.textContent = 'Максимум 10 фото';
+      return;
+    }
+
+    let html = '';
+    keptImages.forEach((src, i) => {
+      html += `<div class="image-preview__item">
+        <img src="${src}" alt="">
+        <button type="button" class="image-preview__remove" onclick="removeKeptImage(${i})">&times;</button>
+      </div>`;
+    });
+    files.forEach((file, i) => {
+      const url = URL.createObjectURL(file);
+      html += `<div class="image-preview__item">
+        <img src="${url}" alt="">
+        <span class="image-preview__label">${keptImages.length + i + 1}</span>
+      </div>`;
+    });
+    preview.innerHTML = html;
+  }
+
+  window.removeKeptImage = function (index) {
+    keptImages.splice(index, 1);
+    updateImagePreview();
+  };
 
   function resetCaseForm() {
     caseForm.reset();
     document.getElementById('case-id').value = '';
     document.getElementById('case-image-preview').innerHTML = '';
     caseFormStatus.style.display = 'none';
+    keptImages = [];
   }
 
   async function loadCases() {
@@ -192,19 +253,21 @@
       }
       casesList.innerHTML = `<table class="admin-table">
         <thead><tr>
-          <th>Фото</th><th>Название</th><th>Результат</th><th>Порядок</th><th>Дата</th><th></th>
+          <th>Фото</th><th>Название</th><th>Результат</th><th>Дата</th><th></th>
         </tr></thead>
-        <tbody>${res.data.map((c) => `<tr>
-          <td>${c.image ? `<img class="table-thumb" src="${c.image}" alt="">` : '—'}</td>
+        <tbody>${res.data.map((c) => {
+          const imgs = (() => { try { return JSON.parse(c.images || '[]'); } catch { return c.image ? [c.image] : []; } })();
+          return `<tr>
+          <td>${imgs.length ? `<img class="table-thumb" src="${imgs[0]}" alt="">${imgs.length > 1 ? ` +${imgs.length - 1}` : ''}` : ''}</td>
           <td>${esc(c.title)}</td>
           <td>${esc(c.result) || '—'}</td>
-          <td>${c.sort_order}</td>
           <td>${fmtDate(c.created_at)}</td>
           <td class="col-actions">
             <button class="btn btn--outline btn--sm" onclick="editCase(${c.id})">Изменить</button>
             <button class="btn btn--danger btn--sm" onclick="deleteCase(${c.id})">Удалить</button>
           </td>
-        </tr>`).join('')}</tbody>
+        </tr>`;
+        }).join('')}</tbody>
       </table>`;
     } catch (err) {
       casesList.innerHTML = `<div class="empty-msg">Ошибка: ${esc(err.message)}</div>`;
@@ -219,8 +282,8 @@
       document.getElementById('case-title').value = c.title;
       document.getElementById('case-desc').value = c.description;
       document.getElementById('case-result').value = c.result || '';
-      document.getElementById('case-order').value = c.sort_order || 0;
-      document.getElementById('case-image-preview').innerHTML = c.image ? `<img src="${c.image}" alt="">` : '';
+      keptImages = (() => { try { return JSON.parse(c.images || '[]'); } catch { return c.image ? [c.image] : []; } })();
+      updateImagePreview();
       caseFormTitle.textContent = `Редактировать дело #${c.id}`;
       caseFormWrap.style.display = 'block';
       caseFormWrap.scrollIntoView({ behavior: 'smooth' });
@@ -242,10 +305,15 @@
     formData.append('title', document.getElementById('case-title').value.trim());
     formData.append('description', document.getElementById('case-desc').value.trim());
     formData.append('result', document.getElementById('case-result').value.trim());
-    formData.append('sort_order', document.getElementById('case-order').value || '0');
 
-    const imageInput = document.getElementById('case-image');
-    if (imageInput.files[0]) formData.append('image', imageInput.files[0]);
+    if (id) {
+      formData.append('keep_images', JSON.stringify(keptImages));
+    }
+
+    const imagesInput = document.getElementById('case-images');
+    for (const file of imagesInput.files) {
+      formData.append('images', file);
+    }
 
     try {
       if (id) {
@@ -303,14 +371,15 @@
   }
 
   function renderReviewsTable(data, pending) {
+    function stars(n) { return '&#9733;'.repeat(n || 0) + '&#9734;'.repeat(5 - (n || 0)); }
     return `<table class="admin-table">
       <thead><tr>
-        <th>Дата</th><th>Имя</th><th>Город</th><th>Отзыв</th><th></th>
+        <th>Дата</th><th>Имя</th><th>Оценка</th><th>Отзыв</th><th></th>
       </tr></thead>
       <tbody>${data.map((r) => `<tr>
         <td>${fmtDate(r.created_at)}</td>
         <td>${esc(r.author_name)}</td>
-        <td>${esc(r.city) || '—'}</td>
+        <td style="color:var(--color-primary)">${stars(r.rating)}</td>
         <td>${esc(r.text).substring(0, 150)}</td>
         <td class="col-actions">
           ${pending ? `<button class="btn btn--success btn--sm" onclick="approveReview(${r.id})">Одобрить</button>` : ''}

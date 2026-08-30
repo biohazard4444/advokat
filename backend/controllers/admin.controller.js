@@ -2,9 +2,13 @@ const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const db = require('../db/database');
 
-const JWT_SECRET = process.env.JWT_SECRET || 'advokat-dev-secret-key';
-
 async function login(req, res) {
+  const JWT_SECRET = process.env.JWT_SECRET;
+  if (!JWT_SECRET) {
+    console.error('JWT_SECRET is not set in environment');
+    return res.status(500).json({ success: false, error: 'Сервер не настроен' });
+  }
+
   const { login, password } = req.body || {};
 
   if (!login || !password) {

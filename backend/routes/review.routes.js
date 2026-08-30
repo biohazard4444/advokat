@@ -1,8 +1,9 @@
 const express = require('express');
 const router = express.Router();
-const { getApproved, getPending, create, approve, remove } = require('../controllers/review.controller');
+const { getApproved, getPending, getStats, create, approve, remove } = require('../controllers/review.controller');
 const auth = require('../middleware/auth');
 
+router.get('/stats', getStats);
 router.get('/', getApproved);
 router.post('/', create);
 router.get('/pending', auth, getPending);

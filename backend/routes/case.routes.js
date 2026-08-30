@@ -24,8 +24,8 @@ const upload = multer({
 
 router.get('/', getAll);
 router.get('/:id', getOne);
-router.post('/', auth, upload.single('image'), create);
-router.put('/:id', auth, upload.single('image'), update);
+router.post('/', auth, upload.array('images', 10), create);
+router.put('/:id', auth, upload.array('images', 10), update);
 router.delete('/:id', auth, remove);
 
 module.exports = router;

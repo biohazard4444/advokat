@@ -6,7 +6,9 @@
     "build": "node build-static.js",
     "start": "node backend/server.js"
   },
-  "dependencies": {},
+  "dependencies": {
+    "playwright-core": "^1.62.1"
+  },
   "engines": {
     "node": ">=18.0.0"
   }

@@ -30,6 +30,7 @@ function create(req, res) {
   const author_name = sanitize(req.body.author_name);
   const city = sanitize(req.body.city);
   const text = sanitize(req.body.text);
+  const rating = Math.min(Math.max(parseInt(req.body.rating, 10) || 0, 0), 5);
 
   if (!author_name) {
     return res.status(400).json({ success: false, error: 'Укажите имя' });
@@ -42,8 +43,8 @@ function create(req, res) {
   }
 
   db.prepare(
-    'INSERT INTO reviews (author_name, city, text) VALUES (?, ?, ?)'
-  ).run(author_name, city || null, text);
+    'INSERT INTO reviews (author_name, city, text, rating) VALUES (?, ?, ?, ?)'
+  ).run(author_name, city || null, text, rating);
 
   return res.status(201).json({
     success: true,
@@ -71,4 +72,13 @@ function remove(req, res) {
   return res.json({ success: true, message: 'Отзыв удалён' });
 }
 
-module.exports = { getApproved, getPending, create, approve, remove };
+function getStats(req, res) {
+  const row = db.prepare('SELECT COUNT(*) as count, AVG(rating) as avg FROM reviews WHERE approved = 1').get();
+  return res.json({
+    success: true,
+    count: row.count || 0,
+    avg: row.avg ? Math.round(row.avg * 10) / 10 : 0,
+  });
+}
+
+module.exports = { getApproved, getPending, getStats, create, approve, remove };

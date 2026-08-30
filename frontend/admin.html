@@ -14,7 +14,7 @@
   <!-- Login Screen -->
   <div id="login-screen" class="login-screen">
     <div class="login-card">
-      <h1>Павлюк В.А. и Партнёры</h1>
+      <h1>Павлюк В.А.</h1>
       <p class="login-subtitle">Панель управления</p>
       <form id="login-form">
         <div class="form-group">
@@ -53,7 +53,7 @@
               <path d="M2291 564 c0 -11 3 -14 6 -6 3 7 2 16 -1 19 -3 4 -6 -2 -5 -13z"/>
             </g>
           </svg>
-          Павлюк В.А. — Админ
+          Павлюк В.А.
         </div>
         <nav class="admin-tabs" id="admin-tabs">
           <button class="admin-tab active" data-tab="orders">Заявки</button>
@@ -68,7 +68,12 @@
       <!-- Orders Tab -->
       <section class="tab-panel active" id="tab-orders">
         <h2>Заявки с сайта</h2>
-        <div id="orders-list" class="admin-table-wrap"></div>
+        <div class="sub-tabs">
+          <button class="sub-tab active" data-subtab="active">Активные</button>
+          <button class="sub-tab" data-subtab="archived">Архив</button>
+        </div>
+        <div id="orders-active" class="admin-table-wrap"></div>
+        <div id="orders-archived" class="admin-table-wrap" style="display:none;"></div>
       </section>
 
       <!-- Cases Tab -->
@@ -96,12 +101,8 @@
               <input type="text" id="case-result" maxlength="200" placeholder="Мирное соглашение">
             </div>
             <div class="form-group">
-              <label for="case-order">Порядок сортировки</label>
-              <input type="number" id="case-order" value="0" min="0">
-            </div>
-            <div class="form-group">
-              <label for="case-image">Фото (до 5 МБ)</label>
-              <input type="file" id="case-image" accept="image/*">
+              <label for="case-images">Фото (до 10, каждое до 5 МБ)</label>
+              <input type="file" id="case-images" accept="image/*" multiple>
               <div id="case-image-preview" class="image-preview"></div>
             </div>
             <div id="case-form-status" class="form-msg" style="display:none;"></div>

@@ -1,32 +1,122 @@
 # Сайт адвоката Павлюк В.А.
 
-Лендинг с серверной обработкой заявок и отправкой уведомлений на email.
+Лендинг адвоката в Донецке (ДНР) с серверной обработкой заявок, управлением через админ-панель и деплоем на Vercel.
 
-## Структура
+**Цветовая палитра**: глубокий бордовый `#7A1F2B` + стальной `#52616D` + холодный белый `#F4F6F8`. Единая палитра для сайта и админки.
+
+## Структура проекта
 
 ```text
-frontend/                    Статический сайт
-  index.html
-  privacy.html
-  css/style.css
-  js/main.js
-  assets/
-backend/                     Node.js / Express API
-  server.js
-  routes/lead.routes.js
-  controllers/lead.controller.js
-  services/email.service.js
-  middleware/
-  .env.example
+advokat/
+  frontend/                       Статический сайт (лендинг + админка)
+    index.html                    Главная страница
+    cases.html                    Страница дел
+    reviews.html                  Страница отзывов
+    privacy.html                  Политика конфиденциальности
+    admin.html                    Админ-панель
+    admin.js                      Логика админ-панели
+    admin.css                     Стили админ-панели
+    css/style.css                 Основные стили
+    js/main.js                    Логика лендинга (формы, FAQ, лоадер, лайтбокс)
+    images/
+      lawyer.jpg                  Фото адвоката
+      иконки/                     SVG-иконки услуг (14 шт.)
+      услуги/                     Фото услуг
+    robots.txt
+    sitemap.xml
+  backend/                        Node.js / Express API
+    server.js                     Точка входа
+    app.js                        Express-приложение (CORS, Helmet, роуты)
+    db/
+      database.js                 Подключение SQLite (better-sqlite3)
+      init.js                     Инициализация таблиц + миграции
+    routes/
+      lead.routes.js              Заявки с сайта
+      case.routes.js              Дела (CRUD + загрузка фото)
+      review.routes.js            Отзывы (модерация)
+      order.routes.js             Заявки (архив/удаление)
+      admin.routes.js             Авторизация админа
+    controllers/
+      lead.controller.js          Обработка заявок + honeypot
+      case.controller.js          CRUD дел с управлением изображениями
+      review.controller.js        CRUD отзывов + модерация
+      order.controller.js         Управление заявками
+      admin.controller.js         Логин + JWT
+    services/
+      email.service.js            Отправка email через nodemailer
+    middleware/
+      auth.js                     JWT-авторизация
+      rate-limit.js               Ограничение частоты запросов
+      error-handler.js            Обработка ошибок
+    data/                         База данных и seed-данные
+    uploads/                      Загруженные файлы (фото дел)
+    seed.js                       Заполнение БД тестовыми данными
+    __tests__/                    Jest-тесты
+  api/
+    index.js                      Vercel serverless entry point
+  build-static.js                 Сборка статики для Vercel
+  vercel.json                     Конфигурация Vercel
+  package.json                    Root package (playwright-core)
 ```
+
+## Функционал
+
+### Лендинг
+- **Hero-секция** с фото адвоката и CTA-кнопкой
+- **Услуги** (14 категорий) с SVG-иконками и фото
+- **Статистика**: опыт, расположение
+- **Отзывы** с рейтингом (загрузка с API)
+- **Дела** с фото и результатами
+- **Цены** (3 тарифных плана)
+- **FAQ** (аккордеон)
+- **Контакты** с формой заявки
+- **Адаптивный дизайн** (mobile, tablet, desktop)
+- **Лоадер** с анимированными весами
+- **Лайтбокс** для просмотра фото дел
+
+### Админ-панель (`/admin.html`)
+- JWT-авторизация
+- **Заявки**: просмотр, архивирование, удаление (после архивации)
+- **Дела**: CRUD с загрузкой до 10 фото, превью, lightbox
+- **Отзывы**: модерация (одобрение/удаление), просмотр опубликованных
+- Авто-обновление заявок каждые 5 секунд
+
+### API
+
+| Endpoint | Метод | Описание | Авторизация |
+|---|---|---|---|
+| `/api/health` | GET | Проверка здоровья сервера | Нет |
+| `/api/lead` | POST | Отправка заявки (rate-limit: 5/15мин) | Нет |
+| `/api/cases` | GET | Список дел | Нет |
+| `/api/cases/:id` | GET | Одно дело | Нет |
+| `/api/cases` | POST | Создать дело | JWT |
+| `/api/cases/:id` | PUT | Обновить дело | JWT |
+| `/api/cases/:id` | DELETE | Удалить дело | JWT |
+| `/api/reviews` | GET | Одобренные отзывы | Нет |
+| `/api/reviews/stats` | GET | Статистика отзывов | Нет |
+| `/api/reviews` | POST | Создать отзыв (модерация) | Нет |
+| `/api/reviews/pending` | GET | Отзывы на модерации | JWT |
+| `/api/reviews/:id/approve` | PATCH | Одобрить отзыв | JWT |
+| `/api/reviews/:id` | DELETE | Удалить отзыв | JWT |
+| `/api/orders` | GET | Список заявок | JWT |
+| `/api/orders/:id/read` | PATCH | Отметить как прочитанную | JWT |
+| `/api/orders/:id/archive` | PATCH | Архивировать | JWT |
+| `/api/orders/:id` | DELETE | Удалить заявку | JWT |
+| `/api/admin/login` | POST | Авторизация (login + password) | Нет |
+| `/api/admin/me` | GET | Текущий админ | JWT |
 
 ## Локальный запуск
 
 ```powershell
+# Установка зависимостей
 cd backend
 npm install
+
+# Настройка окружения
 Copy-Item .env.example .env
-# Заполните SMTP-параметры в .env
+# Заполните SMTP-параметры и JWT_SECRET в .env
+
+# Запуск сервера
 npm start
 ```
 
@@ -39,39 +129,49 @@ npm start
 | Переменная | Назначение |
 |---|---|
 | `PORT` | Порт сервера, по умолчанию `3001` |
-| `FRONTEND_ORIGIN` | Origin фронтенда, если frontend раздаётся с другого домена |
-| `TRUST_PROXY` | `true` только за доверенным reverse proxy |
-| `SMTP_HOST` | SMTP-сервер почтового провайдера |
-| `SMTP_PORT` | SMTP-порт, обычно `465` или `587` |
-| `SMTP_SECURE` | `true` для SSL/TLS на 465, иначе `false` |
+| `FRONTEND_ORIGIN` | Origin фронтенда для CORS |
+| `TRUST_PROXY` | `true` за reverse proxy |
+| `JWT_SECRET` | Секрет для JWT-токенов (обязательно для админки) |
+| `ADMIN_LOGIN` | Логин администратора (создаётся автоматически) |
+| `ADMIN_PASSWORD` | Пароль администратора (создаётся автоматически) |
+| `SMTP_HOST` | SMTP-сервер |
+| `SMTP_PORT` | SMTP-порт (`465` или `587`) |
+| `SMTP_SECURE` | `true` для SSL на 465 |
 | `SMTP_USER` | SMTP-логин |
-| `SMTP_PASSWORD` | Пароль приложения / SMTP-пароль |
+| `SMTP_PASSWORD` | Пароль приложения |
 | `MAIL_FROM` | Адрес отправителя |
 | `MAIL_TO` | Адрес адвоката для получения заявок |
 
-Не коммитьте `.env`. Для Gmail, Яндекс Почты и многих других провайдеров используйте пароль приложения, а не основной пароль ящика.
+Не коммитьте `.env`. Используйте пароль приложения, а не основной пароль ящика.
 
-## API
+## Тесты
 
-- `GET /api/health` → `{ "status": "ok" }`
-- `POST /api/lead` — заявка из формы. Сервер валидирует имя и телефон, ограничивает запросы до 5 за 15 минут с IP, обрабатывает honeypot и отправляет email.
+```powershell
+cd backend
+npm test
+```
 
-## Проверка формы
-
-1. Заполните `.env` настоящими SMTP-данными.
-2. Откройте `http://localhost:3001/`.
-3. Заполните имя и телефон, при необходимости добавьте сообщение и примите условия обработки данных.
-4. Нажмите «Отправить заявку».
-5. Проверьте письмо на `MAIL_TO` с темой «Новая заявка с сайта — консультация».
-
-При временной ошибке SMTP пользователю показывается нейтральное сообщение, а техническая причина остаётся только в server log.
+Тесты покрывают: admin controller, case controller, lead controller, review controller, email service, rate-limit.
 
 ## Деплой
 
-Для простого деплоя разместите backend и frontend вместе: Express уже раздаёт папку `frontend/`.
+### Vercel (рекомендуется)
 
-1. На VPS, Render или Railway укажите команду запуска `npm start` из папки `backend`.
-2. Заполните все SMTP-переменные окружения в панели провайдера.
-3. Установите `TRUST_PROXY=true`, если приложение находится за reverse proxy.
-4. После подключения домена замените `https://example.com` в `frontend/robots.txt` и `frontend/sitemap.xml` на реальный домен.
-5. После определения домена при необходимости добавьте canonical URL в HTML.
+1. Подключите репозиторий к Vercel
+2. `vercel.json` настроен: `buildCommand: node build-static.js`, `outputDirectory: dist`
+3. API работает через `api/index.js` (serverless function)
+4. Заполните переменные окружения в настройках Vercel
+
+### VPS / Railway / Render
+
+1. Укажите команду запуска `npm start` из папки `backend`
+2. Заполните SMTP-переменные в панели провайдера
+3. Установите `TRUST_PROXY=true` за reverse proxy
+4. Замените домен в `robots.txt` и `sitemap.xml`
+
+## Технологии
+
+- **Frontend**: HTML, CSS (Custom Properties), vanilla JavaScript
+- **Backend**: Node.js, Express, better-sqlite3, JWT, bcryptjs, nodemailer, multer
+- **Тесты**: Jest, Supertest
+- **Деплой**: Vercel (static + serverless)
