@@ -54,7 +54,10 @@ function update(req, res) {
 
   // Remove specific images
   if (keep_images !== undefined) {
-    const keep = JSON.parse(keep_images);
+    let keep;
+    try { keep = JSON.parse(keep_images); } catch {
+      return res.status(400).json({ success: false, error: 'Некорректный формат keep_images' });
+    }
     const toRemove = existingImages.filter((img) => !keep.includes(img));
     toRemove.forEach((img) => {
       const imgPath = path.join(__dirname, '..', img);

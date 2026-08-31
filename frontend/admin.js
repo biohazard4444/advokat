@@ -92,7 +92,9 @@
 
   function startOrdersPoll() {
     stopOrdersPoll();
-    ordersPoll = setInterval(loadOrders, 5000);
+    ordersPoll = setInterval(() => {
+      if (!document.hidden) loadOrders();
+    }, 5000);
   }
 
   function stopOrdersPoll() {
@@ -144,7 +146,8 @@
         <td class="col-actions">
           ${archived
             ? `<button class="btn btn--danger btn--sm" onclick="deleteOrder(${o.id})">Удалить</button>`
-            : `<button class="btn btn--outline btn--sm" onclick="archiveOrder(${o.id})">В архив</button>`
+            : `${!o.is_read ? `<button class="btn btn--success btn--sm" onclick="markReadOrder(${o.id})">Прочитано</button>` : ''}
+               <button class="btn btn--outline btn--sm" onclick="archiveOrder(${o.id})">В архив</button>`
           }
         </td>
       </tr>`).join('')}</tbody>
@@ -165,7 +168,14 @@
     try {
       await api(`/api/orders/${id}/archive`, { method: 'PATCH', headers: headers(false) });
       loadOrders();
-    } catch {}
+    } catch (err) { alert('Ошибка: ' + err.message); }
+  };
+
+  window.markReadOrder = async function (id) {
+    try {
+      await api(`/api/orders/${id}/read`, { method: 'PATCH', headers: headers(false) });
+      loadOrders();
+    } catch (err) { alert('Ошибка: ' + err.message); }
   };
 
   window.deleteOrder = async function (id) {
@@ -173,7 +183,7 @@
     try {
       await api(`/api/orders/${id}`, { method: 'DELETE', headers: headers(false) });
       loadOrders();
-    } catch {}
+    } catch (err) { alert('Ошибка: ' + err.message); }
   };
 
   /* ---- Cases ---- */
@@ -287,7 +297,7 @@
       caseFormTitle.textContent = `Редактировать дело #${c.id}`;
       caseFormWrap.style.display = 'block';
       caseFormWrap.scrollIntoView({ behavior: 'smooth' });
-    } catch {}
+    } catch (err) { alert('Ошибка: ' + err.message); }
   };
 
   window.deleteCase = async function (id) {
@@ -295,7 +305,7 @@
     try {
       await api(`/api/cases/${id}`, { method: 'DELETE', headers: headers(false) });
       loadCases();
-    } catch {}
+    } catch (err) { alert('Ошибка: ' + err.message); }
   };
 
   caseForm.addEventListener('submit', async (e) => {
@@ -394,7 +404,7 @@
       await api(`/api/reviews/${id}/approve`, { method: 'PATCH', headers: headers(false) });
       loadPending();
       loadPublished();
-    } catch {}
+    } catch (err) { alert('Ошибка: ' + err.message); }
   };
 
   window.deleteReview = async function (id) {
@@ -403,7 +413,7 @@
       await api(`/api/reviews/${id}`, { method: 'DELETE', headers: headers(false) });
       loadPending();
       loadPublished();
-    } catch {}
+    } catch (err) { alert('Ошибка: ' + err.message); }
   };
 
   /* ---- Init ---- */

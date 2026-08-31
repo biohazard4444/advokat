@@ -11,4 +11,15 @@ const leadRateLimit = rateLimit({
   }
 });
 
-module.exports = { leadRateLimit };
+const reviewRateLimit = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 10,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: {
+    success: false,
+    error: 'Слишком много отзывов. Попробуйте позже.'
+  }
+});
+
+module.exports = { leadRateLimit, reviewRateLimit };

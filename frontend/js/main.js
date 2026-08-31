@@ -120,15 +120,17 @@ document.addEventListener('DOMContentLoaded', () => {
         function renderCase(c) {
           const imgs = getCaseImages(c);
           const hasMany = imgs.length > 1;
+          const e = escapeHtml;
+          const dataImgs = e(JSON.stringify(imgs));
           return `
           <article class="case-card">
-            ${imgs.length ? `<div class="case-card__image" onclick="openLightbox(${JSON.stringify(imgs).replace(/"/g, '&quot;')})" style="cursor:pointer">
-              <img src="${imgs[0]}" alt="${c.title}" loading="lazy">
+            ${imgs.length ? `<div class="case-card__image" onclick="openLightbox(${dataImgs})" style="cursor:pointer">
+              <img src="${e(imgs[0])}" alt="${e(c.title)}" loading="lazy">
               ${hasMany ? `<span class="case-card__photo-count">${imgs.length} фото</span>` : ''}
             </div>` : `<div class="case-card__icon"><svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg></div>`}
-            <h3 class="case-card__title">${c.title}</h3>
-            <p class="case-card__text">${c.description}</p>
-            ${c.result ? `<span class="case-card__result">Результат: ${c.result}</span>` : ''}
+            <h3 class="case-card__title">${e(c.title)}</h3>
+            <p class="case-card__text">${e(c.description)}</p>
+            ${c.result ? `<span class="case-card__result">Результат: ${e(c.result)}</span>` : ''}
           </article>`;
         }
 
@@ -266,7 +268,10 @@ document.addEventListener('DOMContentLoaded', () => {
       const nameField = reviewForm.querySelector('#review-name');
       const textField = reviewForm.querySelector('#review-text');
 
-      if (!nameField.value.trim() || !textField.value.trim()) return;
+      if (!nameField.value.trim() || !textField.value.trim()) {
+        showReviewStatus('error', 'Заполните имя и текст отзыва');
+        return;
+      }
       if (!ratingInput.value) {
         showReviewStatus('error', 'Поставьте оценку');
         return;
@@ -308,7 +313,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const phoneInput = form.querySelector('#phone');
   if (phoneInput) {
     phoneInput.addEventListener('input', () => {
-      phoneInput.value = phoneInput.value.replace(/\D/g, '');
+      phoneInput.value = phoneInput.value.replace(/[^\d+]/g, '').replace(/(?!^)\+/g, '');
     });
   }
 
@@ -345,23 +350,30 @@ document.addEventListener('DOMContentLoaded', () => {
     if (honeypotField?.value.trim()) return;
 
     let valid = true;
+    let errorMsg = '';
     nameField.style.borderColor = '';
     phoneField.style.borderColor = '';
     if (consentField?.parentElement) consentField.parentElement.style.color = '';
 
     if (!nameField.value.trim() || nameField.value.trim().length > 100) {
-      nameField.style.borderColor = 'red';
+      nameField.style.borderColor = 'var(--color-error)';
+      errorMsg = 'Укажите корректное имя';
       valid = false;
     }
     if (phoneDigits.length < 10 || phoneDigits.length > 15) {
-      phoneField.style.borderColor = 'red';
+      phoneField.style.borderColor = 'var(--color-error)';
+      errorMsg = 'Укажите корректный номер телефона';
       valid = false;
     }
     if (consentField && !consentField.checked) {
-      consentField.parentElement.style.color = 'red';
+      consentField.parentElement.style.color = 'var(--color-error)';
+      errorMsg = 'Необходимо принять условия обработки данных';
       valid = false;
     }
-    if (!valid) return;
+    if (!valid) {
+      showStatus('error', errorMsg);
+      return;
+    }
 
     const params = new URLSearchParams(window.location.search);
     const utm = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content']
