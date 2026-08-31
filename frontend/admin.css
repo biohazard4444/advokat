@@ -173,11 +173,11 @@ h3 { font-size: 1.25rem; font-weight: 600; margin-bottom: 0.75rem; }
 }
 
 .admin-tab {
-  padding: 0.5rem 0.75rem;
+  padding: 0.5rem 1rem;
   border: none;
   background: none;
   font-family: var(--font-sans);
-  font-size: 0.875rem;
+  font-size: 0.9375rem;
   font-weight: 500;
   color: var(--color-text-light);
   cursor: pointer;
