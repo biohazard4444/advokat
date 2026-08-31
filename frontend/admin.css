@@ -415,6 +415,9 @@ h3 { font-size: 1.25rem; font-weight: 600; margin-bottom: 0.75rem; }
   padding: 0 4px;
 }
 
+/* ---- Logout button icons ---- */
+.logout-icon { display: none; }
+
 /* ---- Responsive ---- */
 @media (max-width: 768px) {
   .admin-header__inner { flex-wrap: wrap; height: auto; padding: 0.75rem 1rem; }
@@ -422,4 +425,6 @@ h3 { font-size: 1.25rem; font-weight: 600; margin-bottom: 0.75rem; }
   .admin-table { font-size: 0.8125rem; }
   .admin-table th, .admin-table td { padding: 0.5rem; }
   .col-actions { display: flex; flex-direction: column; gap: 0.25rem; }
+  .logout-text { display: none; }
+  .logout-icon { display: inline-flex; }
 }
