@@ -169,6 +169,8 @@ h3 { font-size: 1.25rem; font-weight: 600; margin-bottom: 0.75rem; }
 .admin-tabs {
   display: flex;
   gap: 0.25rem;
+  flex: 1;
+  justify-content: center;
   overflow-x: auto;
 }
 
