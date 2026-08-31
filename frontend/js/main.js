@@ -293,16 +293,22 @@ document.addEventListener('DOMContentLoaded', () => {
         });
         const data = await resp.json().catch(() => ({}));
         if (!resp.ok || !data.success) throw new Error(data.error || 'Ошибка');
-        showReviewStatus('success', data.message || 'Спасибо! Отзыв появится после проверки.');
+        reviewSubmitBtn.textContent = 'Спасибо! Отзыв появится после проверки.';
+        reviewSubmitBtn.classList.add('btn--disabled');
         reviewForm.reset();
         ratingInput.value = '';
         stars.forEach((s) => s.classList.remove('active'));
-      } catch {
-        showReviewStatus('error', 'Не удалось отправить отзыв. Попробуйте ещё раз.');
-      } finally {
-        reviewSubmitBtn.disabled = false;
+        setTimeout(() => {
+          reviewSubmitBtn.textContent = reviewBtnText;
+          reviewSubmitBtn.disabled = false;
+          reviewSubmitBtn.classList.remove('btn--disabled');
+        }, 3000);
+      } catch (err) {
+        reviewSubmitBtn.textContent = err.message || 'Ошибка отправки';
         reviewSubmitBtn.classList.remove('btn--disabled');
-        reviewSubmitBtn.textContent = reviewBtnText;
+        setTimeout(() => {
+          reviewSubmitBtn.textContent = reviewBtnText;
+        }, 3000);
       }
     });
   }
