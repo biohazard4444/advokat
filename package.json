@@ -4,7 +4,9 @@
   "private": true,
   "scripts": {
     "build": "node build-static.js",
-    "start": "node backend/server.js"
+    "start": "node backend/server.js",
+    "dev": "cd backend && npm install && cd .. && node backend/server.js",
+    "test": "cd backend && npm test"
   },
   "dependencies": {
     "playwright-core": "^1.62.1"

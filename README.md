@@ -108,19 +108,13 @@ advokat/
 ## Локальный запуск
 
 ```powershell
-# Установка зависимостей
-cd backend
-npm install
-
-# Настройка окружения
-Copy-Item .env.example .env
-# Заполните SMTP-параметры и JWT_SECRET в .env
-
-# Запуск сервера
-npm start
+# Один команда — ставит зависимости и запускает сервер
+npm run dev
 ```
 
-Откройте `http://localhost:3001/`. Express раздаёт frontend и API с одного домена.
+Откройте `http://localhost:3001/`. Express раздаёт frontend и API с одного домена. Пароль админа: `admin`/`admin123` (из `.env`).
+
+Если нужно перезапустить после изменений — просто остановите (Ctrl+C) и запустите `npm run dev` снова.
 
 ## Переменные окружения
 
