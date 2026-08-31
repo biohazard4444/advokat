@@ -431,8 +431,9 @@ h3 { font-size: 1.25rem; font-weight: 600; margin-bottom: 0.75rem; }
 
 /* ---- Responsive ---- */
 @media (max-width: 768px) {
-  .admin-header__inner { flex-wrap: wrap; height: auto; padding: 0.75rem 1rem; }
-  .admin-tabs { order: 3; width: 100%; }
+  .admin-header__inner { padding: 0.5rem 0.75rem; gap: 0.5rem; }
+  .admin-tabs { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  .admin-tab { padding: 0.4rem 0.5rem; font-size: 0.8125rem; }
   .admin-table { font-size: 0.8125rem; }
   .admin-table th, .admin-table td { padding: 0.5rem; }
   .col-actions { display: flex; flex-direction: column; gap: 0.25rem; }
